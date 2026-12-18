@@ -1,4 +1,4 @@
-z/* CINEMORA — curation: genres, collections, award lists, moods */
+
 
 export const GENRES = [
   {

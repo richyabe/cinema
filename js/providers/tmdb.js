@@ -52,7 +52,16 @@ async function request(path, params = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(url, { headers });
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 15000) : 0;
+  let res;
+  try {
+    res = await fetch(url, { headers, ...(controller ? { signal: controller.signal } : {}) });
+  } catch (err) {
+    throw new TmdbError(err?.name === 'AbortError' ? 'TMDB request timed out' : 'Could not reach TMDB', 0);
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) {
     let detail = '';
     try { detail = (await res.json())?.status_message || ''; } catch { /* no body */ }
@@ -99,7 +108,7 @@ function mapTitle(raw, fallbackType = 'movie') {
     votes: raw.vote_count || null,
     popularity: raw.popularity || 0,
     posterUrl: imgUrl(raw.poster_path, 'w500'),
-    posterSrcSet: srcSet(raw.poster_path, ['w342', 'w500', 'w780']),
+    posterSrcSet: srcSet(raw.poster_path, ['w342', 'w500']),
     backdropUrl: imgUrl(raw.backdrop_path, 'w1280'),
     backdropSrcSet: srcSet(raw.backdrop_path, ['w780', 'w1280']),
     logoUrl: null,
@@ -425,6 +434,17 @@ export const tmdbProvider = {
     const data = await request('/discover/movie', { page: 1, include_adult: 'false', ...collection.tmdb });
     await ensureGenres();
     return depaginate(data, 'movie').items;
+  },
+
+  /* Light version for tile art: only fetch the first few posters. */
+  async collectionPosters(collection, limit = 3) {
+    if (collection.curated?.length) {
+      const found = await Promise.all(collection.curated.slice(0, limit + 2).map(([title, year]) => this.findTitle(title, year)));
+      return found.filter((t) => t?.posterUrl).slice(0, limit).map((t) => t.posterUrl.replace('/w500/', '/w342/'));
+    }
+    if (!collection.tmdb) return [];
+    const data = await request('/discover/movie', { page: 1, include_adult: 'false', ...collection.tmdb });
+    return (data.results || []).map((r) => imgUrl(r.poster_path, 'w342')).filter(Boolean).slice(0, limit);
   },
 
   async season(type, id, seasonNumber) {

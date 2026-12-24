@@ -5,9 +5,16 @@
 
 const REDUCE_QUERY = '(prefers-reduced-motion: reduce)';
 const FINE_POINTER = '(pointer: fine)';
+const COARSE_QUERY = '(hover: none), (pointer: coarse)';
 
 const mqReduce = window.matchMedia(REDUCE_QUERY);
 const mqFine = window.matchMedia(FINE_POINTER);
+const mqCoarse = window.matchMedia(COARSE_QUERY);
+
+/* Light motion for phones, tablets and small windows: no tilt, no cursor
+   spotlight, no scroll parallax, no ripple nodes. */
+const isTouch = () => (navigator.maxTouchPoints || 0) > 1 || 'ontouchstart' in window;
+const isLite = () => mqCoarse.matches || isTouch() || window.innerWidth <= 900;
 
 const state = {
   enabled: !mqReduce.matches,
@@ -117,10 +124,12 @@ export function tagMotion(root = document) {
     }
   }
 
-  /* Pointer tilt targets. */
-  root.querySelectorAll(TILT_SELECTOR).forEach((el) => {
-    if (!el.hasAttribute('data-tilt')) el.setAttribute('data-tilt', '');
-  });
+  /* Pointer tilt targets (fine pointers only). */
+  if (!isLite()) {
+    root.querySelectorAll(TILT_SELECTOR).forEach((el) => {
+      if (!el.hasAttribute('data-tilt')) el.setAttribute('data-tilt', '');
+    });
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -166,6 +175,7 @@ function applyMagnet(el, event) {
 }
 
 function onPointerMove(event) {
+  if (!state.fine) return;
   state.pending = event;
   if (state.pointerRaf) return;
   state.pointerRaf = requestAnimationFrame(() => {
@@ -181,7 +191,8 @@ function onPointerMove(event) {
       if (glow) glow.style.transform = `translate3d(${state.glowX}px, ${state.glowY}px, 0)`;
     }
 
-    const target = evt.target?.closest?.(TILT_SELECTOR) || null;
+    /* Tilt follows a mouse only — a finger drag should just scroll. */
+    const target = state.fine ? (evt.target?.closest?.(TILT_SELECTOR) || null) : null;
     if (state.tilted && state.tilted !== target) resetTilt(state.tilted);
     if (target) applyTilt(target, evt);
     state.tilted = target;
@@ -200,7 +211,8 @@ function releaseMagnet(event) {
 }
 
 function spawnRipple(event) {
-  if (!state.enabled || event.button !== undefined && event.button !== 0) return;
+  if (!state.enabled || !state.fine || isLite() || event.pointerType === 'touch') return;
+  if (event.button !== undefined && event.button !== 0) return;
   const trigger = event.target?.closest?.('.btn, .chip, .icon-btn, .qa, .shelf__arrow, .hero__nav, .hero__dot, .mood-tile');
   if (!trigger) return;
   const rect = trigger.getBoundingClientRect();
@@ -229,7 +241,11 @@ function onScroll() {
 
     const slides = document.querySelector('.hero__slides');
     if (slides) {
-      slides.style.transform = `translate3d(0, ${clamp(window.scrollY * 0.14, 0, 140).toFixed(1)}px, 0)`;
+      if (isLite()) {
+        if (slides.style.transform) slides.style.transform = '';
+      } else {
+        slides.style.transform = `translate3d(0, ${clamp(window.scrollY * 0.14, 0, 140).toFixed(1)}px, 0)`;
+      }
     }
   });
 }

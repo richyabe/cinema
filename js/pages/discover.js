@@ -159,6 +159,7 @@ export const discoverPage = {
           stage.classList.add('is-spinning');
           const picked = await api.randomRecord().catch(() => null);
           window.setTimeout(() => {
+            if (!stage.isConnected) return;
             stage.classList.remove('is-spinning');
             rolling = false;
             if (!picked) {
@@ -295,3 +296,4 @@ export const discoverPage = {
 };
 
 export default discoverPage;
+

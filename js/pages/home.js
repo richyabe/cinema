@@ -4,8 +4,8 @@ import { api } from '../api.js';
 import { store } from '../store.js';
 import { remember } from '../registry.js';
 import {
-  heroHtml, mountHero, shelf, fillShelf, collectionTile, skeletonRows,
-  emptyState, posterCard, svgIcon,
+  heroHtml, mountHero, shelf, fillShelf, collectionTile, mountCollectionArt,
+  skeletonRows, emptyState, posterCard, svgIcon,
 } from '../components.js';
 import { COLLECTIONS, MOODS } from '../collections.js';
 import { escapeHtml, dayIndex, formatRuntime, initials } from '../utils.js';
@@ -195,28 +195,17 @@ export const homePage = {
           }
         }
 
-        /* Collection tiles get poster art from the sample catalogue */
-        if (api.isSample) {
-          root.querySelectorAll('[data-collection-id]').forEach((tile) => {
-            const id = tile.getAttribute('data-collection-id');
-            const def = COLLECTIONS.find((c) => c.id === id);
-            if (!def) return;
-            api.collection(def).then((items) => {
-              const posters = items.filter((t) => t.posterUrl).slice(0, 3);
-              if (!posters.length) return;
-              const art = document.createElement('span');
-              art.className = 'collection-tile__art';
-              art.setAttribute('aria-hidden', 'true');
-              art.innerHTML = posters.map((p) => `<img src="${escapeHtml(p.posterUrl)}" alt="" loading="lazy" decoding="async" />`).join('');
-              tile.prepend(art);
-            }).catch(() => {});
-          });
-        }
+        /* Collection tiles get movie poster art as they scroll into view */
+        const artCleanup = mountCollectionArt(root, COLLECTIONS);
 
-        return () => cleanup();
+        return () => {
+          cleanup();
+          if (typeof artCleanup === 'function') artCleanup();
+        };
       },
     };
   },
 };
 
 export default homePage;
+

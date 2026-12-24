@@ -29,9 +29,12 @@
   object-position: 70% 25%;
   transform: scale(1.06);
   transition: transform 12s linear;
-  filter: saturate(1.05) contrast(1.02);
 }
 .hero__slide.is-active .hero__bgimg { transform: scale(1); }
+/* Full-screen colour filters are costly on phones; keep them on desktop. */
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) {
+  .hero__bgimg { filter: saturate(1.05) contrast(1.02); }
+}
 .hero__slide::after {
   content: "";
   position: absolute;
@@ -60,9 +63,7 @@
   padding: 0.35rem 0.75rem;
   border-radius: var(--radius-pill);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(9, 9, 14, 0.55);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  background: rgba(9, 9, 14, 0.72);
   font-size: var(--fs-xs);
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -231,7 +232,7 @@
 .collection-tile::after {
   content: "";
   position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(180deg, rgba(6, 6, 10, 0.42) 0%, rgba(6, 6, 10, 0.82) 46%, rgba(6, 6, 10, 0.97) 100%);
+  background: linear-gradient(180deg, rgba(6, 6, 10, 0.18) 0%, rgba(6, 6, 10, 0.7) 46%, rgba(6, 6, 10, 0.96) 100%);
 }
 .collection-tile__art {
   position: absolute;
@@ -240,14 +241,14 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0;
-  opacity: 0.24;
-  filter: blur(6px) saturate(0.85);
+  opacity: 0.7;
   transform: scale(1.04);
   transition: transform 800ms var(--ease), opacity 500ms var(--ease);
 }
 .collection-tile__art img { width: 100%; height: 100%; object-fit: cover; }
 .collection-tile:hover { transform: translateY(-4px); border-color: var(--line-strong); box-shadow: var(--shadow-pop); }
-.collection-tile:hover .collection-tile__art { transform: scale(1.12); opacity: 0.36; }
+.collection-tile:hover .collection-tile__art,
+.collection-tile:focus-visible .collection-tile__art { transform: scale(1.12); opacity: 0.92; }
 .collection-tile__kicker {
   font-size: 0.66rem;
   font-weight: 800;
@@ -736,6 +737,11 @@
   .hero__title { font-size: clamp(2rem, 11vw, 3rem); }
   .hero__actions .btn { flex: 1 1 auto; }
   .hero__meta { font-size: var(--fs-xs); }
+  .hero__rail { gap: 0.5rem; }
+  .hero__nav { flex: none; }
+  .hero__dot { width: 22px; }
+  .hero__dot.is-active { width: 34px; }
+  .hero__index { white-space: nowrap; }
   .detail-hero { min-height: auto; padding-top: calc(var(--header-h) + 3rem); padding-bottom: 0.5rem; }
   .detail-hero::after { background: linear-gradient(180deg, rgba(6, 6, 10, 0.72) 0%, rgba(6, 6, 10, 0.55) 30%, var(--bg) 92%); }
   .detail-poster { max-width: 150px; }
@@ -752,4 +758,10 @@
   .person-hero__photo { max-width: 150px; aspect-ratio: 1; border-radius: 50%; }
   .collection-tile { min-height: 170px; }
   .filter-bar { position: static; }
+}
+
+/* Touch screens and small windows: no slow zoom on full-screen hero art. */
+@media (hover: none), (pointer: coarse), (max-width: 900px) {
+  .hero__bgimg,
+  .hero__slide.is-active .hero__bgimg { transform: none; transition: none; }
 }

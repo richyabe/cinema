@@ -3,6 +3,7 @@
 import { escapeHtml, formatRuntime, initials, lockScroll } from './utils.js';
 import { store } from './store.js';
 import { CONFIG } from './config.js';
+import { api } from './api.js';
 
 const icon = (name, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 export const svgIcon = icon;
@@ -24,8 +25,8 @@ export function posterCard(title, options = {}) {
       <div class="poster-card__media">
         ${title.posterUrl
           ? `<img class="poster-card__img is-loading" data-lazy src="${escapeHtml(title.posterUrl)}"
-                ${title.posterSrcSet ? `srcset="${escapeHtml(title.posterSrcSet)}" sizes="(max-width: 700px) 45vw, 220px"` : ''}
-                alt="${safeAlt(`${title.title} poster`)}" loading="lazy" decoding="async" />`
+                ${title.posterSrcSet ? `srcset="${escapeHtml(title.posterSrcSet)}" sizes="(max-width: 640px) 22vw, (max-width: 1000px) 30vw, 220px"` : ''}
+                alt="${safeAlt(`${title.title} poster`)}" loading="lazy" decoding="async" fetchpriority="low" />`
           : `<div class="poster-card__img" style="display:grid;place-items:center;color:var(--muted);font-weight:800">${escapeHtml(initials(title.title))}</div>`}
         <div class="poster-card__bags">
           ${ratingBadge(title.rating)}
@@ -182,22 +183,40 @@ export function mountHero(root, items) {
   let timer = null;
   let paused = false;
 
-  /* Only the active slide and its successor fetch their artwork up front. */
+  /* Only the active slide, its successor and the previous one keep artwork
+     loaded. Far slides are unloaded so phones do not hold every backdrop. */
   const ensureArt = (i) => {
     const slide = slides[((i % items.length) + items.length) % items.length];
     const img = slide?.querySelector('img[data-src]');
     if (!img) return;
-    img.src = img.dataset.src;
-    if (img.dataset.srcset) img.srcset = img.dataset.srcset;
-    delete img.dataset.src;
-    delete img.dataset.srcset;
+    if (!img.getAttribute('src')) {
+      img.src = img.dataset.src;
+      if (img.dataset.srcset) img.srcset = img.dataset.srcset;
+    }
   };
+  const trimArt = () => {
+    slides.forEach((slide, i) => {
+      const ahead = (i - index + items.length) % items.length;
+      const behind = (index - i + items.length) % items.length;
+      if (Math.min(ahead, behind) > 1) {
+        const img = slide.querySelector('img[data-src][src]');
+        if (img) {
+          img.removeAttribute('src');
+          img.removeAttribute('srcset');
+        }
+      }
+    });
+  };
+  let paintTimer = 0;
 
   const paint = () => {
     ensureArt(index);
     ensureArt(index + 1);
+    trimArt();
     content.classList.add('is-swapping');
-    window.setTimeout(() => {
+    window.clearTimeout(paintTimer);
+    paintTimer = window.setTimeout(() => {
+      if (!content.isConnected) return;
       content.innerHTML = heroContent(items[index]);
       content.classList.remove('is-swapping');
     }, 180);
@@ -245,6 +264,7 @@ export function mountHero(root, items) {
 
   return () => {
     window.clearInterval(timer);
+    window.clearTimeout(paintTimer);
     root.removeEventListener('mouseenter', onEnter);
     root.removeEventListener('mouseleave', onLeave);
     root.removeEventListener('focusin', onEnter);
@@ -298,6 +318,76 @@ export function collectionTile(collection, art = []) {
       <span class="collection-tile__title">${escapeHtml(collection.title)}</span>
       <span class="collection-tile__sub">${escapeHtml(collection.blurb)}</span>
     </a>`;
+}
+
+/** Add movie poster art to collection tiles as they scroll into view.
+ *  Works with both the sample catalogue and live TMDB data. */
+export function mountCollectionArt(root, collections, { limit = 3 } = {}) {
+  const tiles = [...root.querySelectorAll('[data-collection-id]')]
+    .filter((tile) => !tile.querySelector('.collection-tile__art'));
+  if (!tiles.length) return () => {};
+
+  const byId = new Map((collections || []).map((c) => [c.id, c]));
+  let queue = [];
+  let active = 0;
+  let observer = null;
+  let pending = tiles.length;
+
+  const addArt = (tile, posters) => {
+    if (!posters.length || !tile.isConnected) return;
+    const art = document.createElement('span');
+    art.className = 'collection-tile__art';
+    art.setAttribute('aria-hidden', 'true');
+    art.innerHTML = posters.map((url) => `<img src="${escapeHtml(url)}" alt="" loading="lazy" decoding="async" />`).join('');
+    tile.prepend(art);
+  };
+
+  const finishIfIdle = () => {
+    if (observer && pending === 0 && active === 0 && queue.length === 0) {
+      observer.disconnect();
+      observer = null;
+    }
+  };
+
+  const pump = () => {
+    while (active < 2 && queue.length) {
+      const tile = queue.shift();
+      const def = byId.get(tile.getAttribute('data-collection-id'));
+      if (!def) {
+        pending = Math.max(0, pending - 1);
+        continue;
+      }
+      active += 1;
+      api.collectionPosters(def, limit)
+        .then((posters) => addArt(tile, posters))
+        .catch(() => {})
+        .finally(() => { active -= 1; pump(); finishIfIdle(); });
+    }
+    finishIfIdle();
+  };
+
+  if ('IntersectionObserver' in window) {
+    observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer?.unobserve(entry.target);
+        pending = Math.max(0, pending - 1);
+        queue.push(entry.target);
+      }
+      pump();
+    }, { rootMargin: '300px 0px' });
+    tiles.forEach((tile) => observer.observe(tile));
+  } else {
+    pending = 0;
+    queue = tiles;
+    pump();
+  }
+
+  return () => {
+    observer?.disconnect();
+    observer = null;
+    queue = [];
+  };
 }
 
 /* Toasts ----------------------------------------------------------------- */

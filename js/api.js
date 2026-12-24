@@ -26,15 +26,21 @@ const track = (value) => {
 };
 
 async function probeProxy() {
+  /* Never let a slow proxy keep the boot screen up forever. */
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 6000) : 0;
   try {
     const res = await fetch(`${CONFIG.tmdb.proxy}?path=${encodeURIComponent('/configuration')}`, {
       headers: { accept: 'application/json' },
+      ...(controller ? { signal: controller.signal } : {}),
     });
     if (!res.ok) return false;
     const data = await res.json();
     return Boolean(data?.images);
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -161,6 +167,19 @@ export const api = {
       return track(await state.provider.collection(collection));
     } catch (err) {
       console.warn('[CINEMORA] collection failed', err);
+      return [];
+    }
+  },
+
+  async collectionPosters(collection, limit = 3) {
+    await this.init();
+    try {
+      const posters = state.provider.collectionPosters
+        ? await state.provider.collectionPosters(collection, limit)
+        : (await state.provider.collection(collection)).map((t) => t.posterUrl).filter(Boolean);
+      return (posters || []).filter(Boolean).slice(0, limit);
+    } catch (err) {
+      console.warn('[CINEMORA] collection posters failed', err);
       return [];
     }
   },

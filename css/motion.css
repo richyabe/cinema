@@ -501,6 +501,62 @@ html[data-motion="on"] .random-stage.is-spinning { animation: stage-pulse 500ms 
   50% { box-shadow: 0 0 0 2px rgba(255, 43, 78, 0.35), 0 18px 50px -24px rgba(255, 43, 78, 0.6); }
 }
 
+/* Touch devices (phones, tablets) and small windows: keep the reveals and
+   simple transitions, but drop the GPU-heavy ambient layers. Full-screen blend
+   modes, animated filters, 3D card contexts and conic rings overload mobile
+   Safari and can crash the page. */
+@media (hover: none), (pointer: coarse), (max-width: 900px) {
+  body::before {
+    content: none;
+    animation: none;
+  }
+  .fx-grain,
+  .fx-cursor,
+  .fx-wipe { display: none !important; }
+  .fx-progress { will-change: auto; }
+  .skeleton::after { display: none; animation: none; }
+  html[data-motion="on"] .spotlight::after,
+  html[data-motion="on"] .telegram-panel::after { content: none; animation: none; }
+  html[data-motion="on"] .hero__slide.is-active::after,
+  html[data-motion="on"] .detail-hero::after { animation: none; }
+  html[data-motion="on"] .hero__slides { inset: 0; }
+  html[data-motion="on"] .page { animation: page-cine-lite 380ms var(--ease-cine) both; }
+  html[data-motion="on"] [data-reveal] {
+    will-change: auto;
+    transition: opacity 420ms ease-out, transform 480ms ease-out;
+  }
+  html[data-motion="on"] [data-reveal="blur"] { filter: none; }
+  html[data-motion="on"] .hero__bgimg { filter: none; }
+  html[data-motion="on"] .poster-card__img { will-change: auto; }
+  html[data-motion="on"] .poster-card:hover .poster-card__img { transform: none; }
+  html[data-motion="on"] .poster-card__media::before { content: none; }
+  html[data-motion="on"] .poster-card__media,
+  html[data-motion="on"] .collection-tile,
+  html[data-motion="on"] .genre-tile { transform: none; transform-style: flat; }
+  html[data-motion="on"] .poster-card:hover .poster-card__media,
+  html[data-motion="on"] .poster-card:focus-within .poster-card__media,
+  html[data-motion="on"] .collection-tile:hover,
+  html[data-motion="on"] .genre-tile:hover { transform: none; }
+  html[data-motion="on"] .collection-tile:hover .collection-tile__art,
+  html[data-motion="on"] .collection-tile:focus-visible .collection-tile__art { transform: scale(1.04); }
+  html[data-motion="on"] .hero__tag,
+  html[data-motion="on"] .hero__tag .i,
+  html[data-motion="on"] .source-dot,
+  html[data-motion="on"] .empty-state__icon,
+  html[data-motion="on"] .random-stage.is-spinning { animation: none; }
+  html[data-motion="on"] .hero__title .ch,
+  html[data-motion="on"] .detail-title .ch,
+  html[data-motion="on"] .spotlight__title .ch { animation: none; opacity: 1; transform: none; will-change: auto; }
+  html[data-motion="on"] .btn { transform: none; }
+  html[data-motion="on"] .search-panel { animation: panel-in 300ms var(--ease) both; }
+  html[data-motion="on"] .modal { animation: modal-in 300ms var(--ease) both; }
+  html[data-motion="on"] .detail-poster { animation: none; }
+}
+@keyframes page-cine-lite {
+  0% { opacity: 0; transform: translate3d(0, 12px, 0); }
+  100% { opacity: 1; transform: none; }
+}
+
 /* Reduced motion: guarantee a calm, static experience. */
 @media (prefers-reduced-motion: reduce) {
   .fx-grain,
@@ -508,5 +564,5 @@ html[data-motion="on"] .random-stage.is-spinning { animation: stage-pulse 500ms 
   .fx-progress,
   .fx-wipe,
   .fx-ripple { display: none !important; }
-  body::before { animation: none; }
+  body::before { animation: none; content: none; }
 }

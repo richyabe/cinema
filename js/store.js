@@ -7,10 +7,21 @@ const EMPTY = { watchlist: [], favourites: [], recent: [], settings: { token: ''
 let state = load();
 const listeners = new Set();
 
+/* Plain clone: structuredClone() is missing on iOS Safari before 15.4. */
+function fresh() {
+  return {
+    watchlist: [],
+    favourites: [],
+    recent: [],
+    searches: [],
+    settings: { ...EMPTY.settings },
+  };
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(CONFIG.storageKey);
-    if (!raw) return structuredClone(EMPTY);
+    if (!raw) return fresh();
     const parsed = JSON.parse(raw);
     return {
       watchlist: Array.isArray(parsed.watchlist) ? parsed.watchlist : [],
@@ -20,7 +31,7 @@ function load() {
       settings: { ...EMPTY.settings, ...(parsed.settings || {}) },
     };
   } catch {
-    return structuredClone(EMPTY);
+    return fresh();
   }
 }
 

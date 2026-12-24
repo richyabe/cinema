@@ -2,7 +2,7 @@
 
 import { api } from '../api.js';
 import { COLLECTIONS, collectionById } from '../collections.js';
-import { collectionTile, posterGrid, skeletonGrid, emptyState, svgIcon } from '../components.js';
+import { collectionTile, posterGrid, skeletonGrid, emptyState, mountCollectionArt, svgIcon } from '../components.js';
 import { escapeHtml, plural } from '../utils.js';
 
 export const collectionsPage = {
@@ -35,20 +35,7 @@ export const collectionsPage = {
       title: 'Collections — CINEMORA',
       html,
       mount(root) {
-        if (!api.isSample) return;
-        root.querySelectorAll('[data-collection-id]').forEach((tile) => {
-          const def = collectionById(tile.getAttribute('data-collection-id'));
-          if (!def) return;
-          api.collection(def).then((items) => {
-            const posters = items.filter((t) => t.posterUrl).slice(0, 3);
-            if (!posters.length) return;
-            const art = document.createElement('span');
-            art.className = 'collection-tile__art';
-            art.setAttribute('aria-hidden', 'true');
-            art.innerHTML = posters.map((p) => `<img src="${escapeHtml(p.posterUrl)}" alt="" loading="lazy" decoding="async" />`).join('');
-            tile.prepend(art);
-          }).catch(() => {});
-        });
+        return mountCollectionArt(root, COLLECTIONS);
       },
     };
   },
@@ -116,6 +103,13 @@ export const collectionPage = {
         </section>
       </div>`;
 
-    return { title: `${def.title} — CINEMORA`, html, mount: () => {} };
+    return {
+      title: `${def.title} — CINEMORA`,
+      html,
+      mount(root) {
+        return mountCollectionArt(root, others);
+      },
+    };
   },
 };
+
